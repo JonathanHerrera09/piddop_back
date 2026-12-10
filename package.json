@@ -4,6 +4,7 @@
   "private": true,
   "description": "Backend API for the orders and services platform.",
   "scripts": {
+    "prestart": "npm run db:migrate",
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "test": "node --test",

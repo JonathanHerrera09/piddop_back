@@ -15,4 +15,4 @@ RUN mkdir -p /app/uploads && chown -R node:node /app
 USER node
 
 EXPOSE 3000
-CMD ["sh", "-c", "npx sequelize-cli db:migrate --config src/config/database.js && exec node src/server.js"]
+CMD ["npm", "start"]

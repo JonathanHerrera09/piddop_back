@@ -4,7 +4,7 @@ const crypto = require('node:crypto');
 const AppError = require('../utils/app-error');
 const asyncHandler = require('../utils/async-handler');
 const { success } = require('../utils/api-response');
-const { Company, CompanyUser, Role, User } = require('../models');
+const { sequelize, Company, CompanyUser, Role, User } = require('../models');
 const companyService = require('../services/company.service');
 const walletService = require('../services/company-wallet.service');
 const { normalizeCoveragePolygon } = require('../services/company-coverage.service');
@@ -74,7 +74,8 @@ const createCompany = asyncHandler(async (req, res) => {
   if (!req.body.name || !allowedTypes.has(req.body.type)) throw new AppError('A name and valid company type are required', 422);
   await validateLocationPayload(req.body);
   const payload = Object.fromEntries(Object.entries(req.body).filter(([key]) => editableCreateFields.includes(key)));
-  const company = await Company.create({
+  const company = await sequelize.transaction(async (transaction) => {
+    const created = await Company.create({
     name: req.body.name.trim(),
     type: req.body.type,
     description: req.body.description || null,
@@ -83,11 +84,13 @@ const createCompany = asyncHandler(async (req, res) => {
     address: req.body.address || null,
     commission_percentage: req.body.commission_percentage ?? 0,
     status: req.body.status || 'pending',
-    rating: req.body.rating ?? null,
     ...payload,
+    rating: req.body.rating ?? 0,
     ...mapCoveragePayload(req.body)
+    }, { transaction });
+    await walletService.getOrCreateWallet(created.id, transaction);
+    return created;
   });
-  await walletService.getOrCreateWallet(company.id);
   return success(res, { statusCode: 201, message: 'Company created successfully', data: { company } });
 });
 const updateCompany = asyncHandler(async (req, res) => {
